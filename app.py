@@ -14,7 +14,20 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+st.markdown(
+    '<div class="steps">'
+    '<div class="step"><div class="step-icon"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></div>'
+    '<p class="step-name">Snap</p><p class="step-text">Add a photo of your product.</p></div>'
+    '<div class="step"><div class="step-icon"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/></svg></div>'
+    '<p class="step-name">Caption</p><p class="step-text">AI writes the words for you.</p></div>'
+    '<div class="step"><div class="step-icon"><svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/></svg></div>'
+    '<p class="step-name">Sell</p><p class="step-text">Post your ready design.</p></div>'
+    '</div>',
+    unsafe_allow_html=True,
+)
+
 with st.container(border=True):
+    st.markdown('<p class="form-title">Add your product</p>', unsafe_allow_html=True)
     photo = st.file_uploader("Product photo", type=["jpg", "jpeg", "png"])
     name = st.text_input("Product name")
 
@@ -53,3 +66,5 @@ if make:
             st.code(caption, language=None)
             st.markdown('<p class="section-label">Hashtags</p>', unsafe_allow_html=True)
             st.code(" ".join(hashtags), language=None)
+
+st.markdown('<p class="dots">&#9679; &#9679; &#9679;</p>', unsafe_allow_html=True)
