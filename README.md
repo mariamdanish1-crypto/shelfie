@@ -18,5 +18,5 @@ Shelfie helps small sellers turn a product photo into a ready-to-post caption an
 - `fonts/` holds the font files (optional)
 
 ## Run it
-Add `GEMINI_API_KEY` in Streamlit Secrets, then deploy `app.py`.
+Add `GEMINI_API_KEY`, then deploy `app.py`.
 https://shelfie-4t1f.onrender.com
