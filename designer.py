@@ -2,7 +2,10 @@
 import io
 import os
 
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+import random
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 
 import theme
 
@@ -179,3 +182,105 @@ def make_all(name, price, photo, details="", category="", sale_text=""):
         ("Catalogue", "shelfie-catalogue.png", _catalogue(name, price, photo, details, category)),
         ("Sale", "shelfie-sale.png", _sale(name, price, photo, sale_text)),
     ]
+
+
+# ---------- Photo Studio (free): plain background removal + studio backgrounds ----------
+STYLES = ["Keep original", "Cream", "Sand", "Warm glow", "Marble", "Espresso"]
+_COLORS = {  # centre color, edge color
+    "Cream": ("#FFFBF6", "#EFE4D6"),
+    "Sand": ("#F3E7D9", "#D9C3A8"),
+    "Warm glow": ("#F8DDBA", "#C99A6B"),
+    "Espresso": ("#5A4036", "#2A1D1A"),
+}
+
+
+def _rgb(hex_color):
+    return np.array([int(hex_color[i:i + 2], 16) for i in (1, 3, 5)], dtype=float)
+
+
+def _background(style, size=1080):
+    if style == "Marble":
+        base = Image.new("RGB", (size, size), "#F4F1EC")
+        veins = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        vd = ImageDraw.Draw(veins)
+        rng = random.Random(7)
+        for _ in range(16):
+            x, y = rng.randint(-100, size), rng.randint(-100, size)
+            pts = [(x, y)]
+            for _ in range(8):
+                x += rng.randint(40, 160)
+                y += rng.randint(-60, 160)
+                pts.append((x, y))
+            vd.line(pts, fill=(120, 115, 110, rng.randint(30, 80)), width=rng.randint(2, 6))
+        base.paste(veins.filter(ImageFilter.GaussianBlur(5)), (0, 0), veins.filter(ImageFilter.GaussianBlur(5)))
+        return base
+    centre, edge = _COLORS[style]
+    yy, xx = np.mgrid[0:size, 0:size]
+    r = np.clip(np.hypot(xx - size / 2, yy - size * 0.45) / (size * 0.75), 0, 1)[..., None]
+    arr = _rgb(centre) * (1 - r) + _rgb(edge) * r
+    return Image.fromarray(arr.astype("uint8"))
+
+
+def _cutout(photo):
+    """Removes a plain light or solid background. Returns an RGBA image, or None if the background is not plain."""
+    small = photo.copy()
+    small.thumbnail((640, 640))
+    arr = np.asarray(small, dtype=float)
+    border = np.concatenate([arr[0], arr[-1], arr[:, 0], arr[:, -1]])
+    bg = np.median(border, axis=0)
+    like = np.sqrt(((arr - bg) ** 2).sum(axis=2)) < 40
+    edge_like = (np.sqrt(((border - bg) ** 2).sum(axis=1)) < 40).mean()
+    if edge_like < 0.7:
+        return None
+    mask = Image.fromarray((like * 255).astype("uint8")).copy()
+    h, w = like.shape
+    seeds = [(x, 0) for x in range(0, w, 8)] + [(x, h - 1) for x in range(0, w, 8)] \
+        + [(0, y) for y in range(0, h, 8)] + [(w - 1, y) for y in range(0, h, 8)]
+    for xy in seeds:
+        if mask.getpixel(xy) == 255:
+            ImageDraw.floodfill(mask, xy, 128)
+    background = np.asarray(mask) == 128
+    share = 1 - background.mean()
+    if share < 0.03 or share > 0.97:
+        return None
+    alpha = Image.fromarray(((~background) * 255).astype("uint8"))
+    alpha = alpha.filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(1.2))
+    out = photo.convert("RGBA")
+    out.putalpha(alpha.resize(photo.size, Image.LANCZOS))
+    return out.crop(out.getchannel("A").getbbox())
+
+
+def studio(photo_bytes, style):
+    """Puts the product on a studio background. Returns (PNG bytes, True if the background was removed)."""
+    photo = _open(photo_bytes)
+    canvas = _background(style).convert("RGBA")
+    cut = _cutout(photo)
+    if cut is None:
+        photo.thumbnail((880, 880))
+        mask = Image.new("L", photo.size, 0)
+        ImageDraw.Draw(mask).rounded_rectangle((0, 0, *photo.size), 24, fill=255)
+        canvas.paste(photo, ((1080 - photo.width) // 2, (1080 - photo.height) // 2), mask)
+        return _png(canvas.convert("RGB")), False
+    rgb = cut.convert("RGB")
+    for enhancer, amount in ((ImageEnhance.Brightness, 1.04), (ImageEnhance.Contrast, 1.08),
+                             (ImageEnhance.Color, 1.05), (ImageEnhance.Sharpness, 1.3)):
+        rgb = enhancer(rgb).enhance(amount)
+    cut = Image.merge("RGBA", (*rgb.split(), cut.getchannel("A")))
+    cut.thumbnail((860, 800))
+    x, y = (1080 - cut.width) // 2, (1080 - cut.height) // 2 - 20
+    shadow = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    bottom, cx, sw = y + cut.height, 540, int(cut.width * 0.8)
+    ImageDraw.Draw(shadow).ellipse((cx - sw // 2, bottom - 18, cx + sw // 2, bottom + 30), fill=(0, 0, 0, 95))
+    canvas.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(22)))
+    canvas.alpha_composite(cut, (x, y))
+    return _png(canvas.convert("RGB")), True
+
+
+def pdf_page(data, page=1):
+    """Turns one page of a PDF (for example an ebook cover) into a PNG picture."""
+    import pypdfium2 as pdfium
+    pdf = pdfium.PdfDocument(data)
+    index = min(max(int(page), 1), len(pdf)) - 1
+    img = pdf[index].render(scale=1.5).to_pil().convert("RGB")
+    img.thumbnail((1600, 1600))
+    return _png(img)
