@@ -9,7 +9,7 @@ LINE = "#E3D3C2"       # soft borders
 
 CSS = """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Inter:wght@400;500;600&family=Playfair+Display:wght@600;700&display=swap');
 
 #MainMenu, footer, header { visibility: hidden; }
 .stApp {
@@ -81,6 +81,28 @@ div[data-baseweb="input"], div[data-baseweb="textarea"], div[data-baseweb="selec
     font-family: 'Inter', sans-serif !important; font-size: 1rem; line-height: 1.6;
 }
 [data-testid="stCode"] { border-radius: 14px; overflow: hidden; }
+
+/* progress bar */
+.progress { display: flex; align-items: center; gap: 0.6rem; margin: 0 0 1.4rem 0; }
+.pstep { display: flex; align-items: center; gap: 0.45rem; font-weight: 500; opacity: 0.55; }
+.pnum { width: 30px; height: 30px; border-radius: 50%; background: #F1E6DA; display: flex;
+        align-items: center; justify-content: center; font-weight: 600; font-size: 0.9rem; }
+.pstep.on, .pstep.done { opacity: 1; }
+.pstep.on .pnum, .pstep.done .pnum { background: #8B5E3C; color: #FFFFFF; }
+.pline { flex: 1; height: 2px; background: #E3D3C2; min-width: 12px; }
+.hero-sub { position: relative; z-index: 1; margin-top: 0.7rem; font-size: 1.02rem; max-width: 30rem; }
+.script { font-family: 'Dancing Script', cursive; font-size: 1.8rem; color: #8B5E3C; position: relative; z-index: 1; margin-top: 0.4rem; }
+
+/* caption choices */
+.opt { background: #F1E6DA; border-radius: 18px; padding: 1.1rem 1.3rem; margin: 1rem 0 0.5rem 0;
+       box-shadow: 0 8px 22px rgba(59,42,42,0.07); }
+.opt-title { font-family: 'Playfair Display', serif; font-size: 1.25rem; font-weight: 700; margin: 0 0 0.4rem 0; }
+.badge { background: #8B5E3C; color: #FFFFFF; border-radius: 999px; font-family: 'Inter', sans-serif;
+         font-size: 0.72rem; font-weight: 600; padding: 3px 10px; margin-left: 10px; vertical-align: middle; }
+.opt-text { margin: 0 0 0.5rem 0; line-height: 1.6; }
+.opt-tags { color: #8B5E3C; font-size: 0.9rem; }
+.ready { background: #F1E6DA; border-radius: 16px; padding: 0.9rem 1.2rem; margin: 1.2rem 0 1rem 0; font-weight: 600; }
+.ready span { color: #8B5E3C; margin-right: 0.5rem; }
 </style>
 """
 
