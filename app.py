@@ -70,7 +70,9 @@ p = S.p
 if S.step == 1:
     with st.container(border=True):
         st.markdown('<p class="form-title">Add your product</p>', unsafe_allow_html=True)
-        photo = st.file_uploader("Product photo", type=["jpg", "jpeg", "png"])
+        photo = st.file_uploader("Product photo or PDF", type=["jpg", "jpeg", "png", "pdf"])
+        is_pdf = bool(photo) and photo.name.lower().endswith(".pdf")
+        page = st.number_input("PDF page to use (1 is the cover)", min_value=1, value=1) if is_pdf else 1
         if p.get("photo") and not photo:
             st.caption("Photo added. Upload another one to replace it.")
         name = st.text_input("Product name", value=p.get("name", ""))
@@ -80,6 +82,8 @@ if S.step == 1:
         c3, c4 = st.columns(2)
         price = c3.text_input("Price", value=p.get("price", ""))
         currency = c4.selectbox("Currency", CURRENCIES, index=pick(CURRENCIES, p.get("currency"), "PKR"))
+        style = st.selectbox("Photo style", designer.STYLES, index=pick(designer.STYLES, p.get("style"), "Keep original"))
+        st.caption("Studio styles work best when the photo has a plain white or light background.")
         sale = st.text_input("Sale offer (for the Sale design)", value=p.get("sale", "20% OFF"))
         details = st.text_area("Details (size, color, material, anything useful)", value=p.get("details", ""))
         language = st.selectbox("Caption language", LANGS, index=pick(LANGS, p.get("language"), "English"))
@@ -87,9 +91,16 @@ if S.step == 1:
             if not name.strip():
                 st.warning("Add a product name first.")
             else:
+                raw = (designer.pdf_page(photo.getvalue(), page) if is_pdf else photo.getvalue()) if photo else p.get("original")
+                processed, note = raw, ""
+                if raw and style != "Keep original":
+                    with st.spinner("Setting up your studio photo..."):
+                        processed, ok = designer.studio(raw, style)
+                    if not ok:
+                        note = "The photo background is not plain, so I kept your photo as it is and placed it on the studio background."
                 S.p = dict(name=name.strip(), category=category, platform=platform, price=price,
                            currency=currency, details=details, language=language, sale=sale,
-                           photo=photo.getvalue() if photo else p.get("photo"),
+                           photo=processed, original=raw, style=style, note=note,
                            tone=p.get("tone", "Cozy"))
                 S.options = None
                 go(2)
@@ -104,6 +115,10 @@ elif S.step == 2:
     with st.container(border=True):
         st.markdown(f'<p class="form-title">{h.escape(p["name"])}</p>', unsafe_allow_html=True)
         st.caption(f'{p["category"]}, for {p["platform"]}, in {p["language"]}')
+        if p.get("photo"):
+            st.image(p["photo"], width=220)
+        if p.get("note"):
+            st.info(p["note"])
         tone = st.pills("Tone", TONES, default=p.get("tone", "Cozy")) or "Cozy"
         if st.button("Regenerate" if S.options else "Write my captions"):
             try:
