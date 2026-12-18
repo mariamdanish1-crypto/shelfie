@@ -1,4 +1,7 @@
 """Shelfie: Snap. Caption. Sell."""
+import html as h
+from urllib.parse import quote
+
 import streamlit as st
 
 import ai
@@ -8,63 +11,141 @@ import theme
 st.set_page_config(page_title="Shelfie", page_icon="🛍️", layout="centered")
 theme.apply_theme()
 
+S = st.session_state
+S.setdefault("step", 1)
+S.setdefault("p", {})
+S.setdefault("options", None)
+S.setdefault("chosen", None)
+S.setdefault("posts", None)
+
+CATS = ["Clothing", "Food", "Handmade", "Digital", "Beauty", "Home", "Other"]
+PLATFORMS = ["Instagram", "WhatsApp", "Pinterest", "Facebook"]
+CURRENCIES = ["PKR", "SAR", "AED", "USD", "GBP", "EUR"]
+LANGS = ["English", "Urdu", "Arabic", "Spanish", "French", "Hindi"]
+TONES = ["Cozy", "Elegant", "Playful", "Minimal", "Luxury"]
+EXAMPLES = {
+    "Candle": ("Vanilla Soy Candle", "Home", "200g, hand-poured, warm vanilla and amber"),
+    "Handmade bag": ("Macrame Tote Bag", "Handmade", "Cotton rope, handwoven, fits a laptop"),
+    "Skincare": ("Rose Face Oil", "Beauty", "30ml, cold-pressed, for dry skin"),
+}
+
+
+def go(step):
+    S.step = step
+
+
+def use_example(key):
+    n, c, d = EXAMPLES[key]
+    S.p = {**S.p, "name": n, "category": c, "details": d}
+
+
+def new_post():
+    S.p, S.options, S.chosen, S.posts = {}, None, None, None
+    S.step = 1
+
+
+def pick(lst, value, default):
+    return lst.index(value) if value in lst else lst.index(default)
+
+
 st.markdown(
     '<div class="hero"><p class="hero-title">Shelfie</p>'
-    '<p class="hero-tag">Snap. Caption. Sell.</p></div>',
+    '<p class="hero-tag">Snap. Caption. Sell.</p>'
+    '<div class="hero-sub">Upload once. Create beautiful product content. Sell everywhere.</div></div>',
     unsafe_allow_html=True,
 )
 
-st.markdown(
-    '<div class="steps">'
-    '<div class="step"><div class="step-icon"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></div>'
-    '<p class="step-name">Snap</p><p class="step-text">Add a photo of your product.</p></div>'
-    '<div class="step"><div class="step-icon"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/></svg></div>'
-    '<p class="step-name">Caption</p><p class="step-text">AI writes the words for you.</p></div>'
-    '<div class="step"><div class="step-icon"><svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/></svg></div>'
-    '<p class="step-name">Sell</p><p class="step-text">Post your ready design.</p></div>'
-    '</div>',
-    unsafe_allow_html=True,
-)
+cells = ""
+for i, label in enumerate(["Snap", "Caption", "Sell"], 1):
+    cls = "done" if i < S.step else "on" if i == S.step else ""
+    mark = "&#10003;" if i < S.step else i
+    cells += f'<div class="pstep {cls}"><span class="pnum">{mark}</span>{label}</div>'
+    if i < 3:
+        cells += '<div class="pline"></div>'
+st.markdown(f'<div class="progress">{cells}</div>', unsafe_allow_html=True)
 
-with st.container(border=True):
-    st.markdown('<p class="form-title">Add your product</p>', unsafe_allow_html=True)
-    photo = st.file_uploader("Product photo", type=["jpg", "jpeg", "png"])
-    name = st.text_input("Product name")
+p = S.p
 
-    col1, col2 = st.columns(2)
-    category = col1.selectbox("Category", ["Clothing", "Food", "Handmade", "Digital", "Beauty", "Home", "Other"])
-    platform = col2.selectbox("Post for", ["Instagram", "WhatsApp", "Pinterest", "Facebook"])
+# ---------- Step 1: Snap ----------
+if S.step == 1:
+    with st.container(border=True):
+        st.markdown('<p class="form-title">Add your product</p>', unsafe_allow_html=True)
+        photo = st.file_uploader("Product photo", type=["jpg", "jpeg", "png"])
+        if p.get("photo") and not photo:
+            st.caption("Photo added. Upload another one to replace it.")
+        name = st.text_input("Product name", value=p.get("name", ""))
+        c1, c2 = st.columns(2)
+        category = c1.selectbox("Category", CATS, index=pick(CATS, p.get("category"), "Clothing"))
+        platform = c2.selectbox("Post for", PLATFORMS, index=pick(PLATFORMS, p.get("platform"), "Instagram"))
+        c3, c4 = st.columns(2)
+        price = c3.text_input("Price", value=p.get("price", ""))
+        currency = c4.selectbox("Currency", CURRENCIES, index=pick(CURRENCIES, p.get("currency"), "PKR"))
+        sale = st.text_input("Sale offer (for the Sale design)", value=p.get("sale", "20% OFF"))
+        details = st.text_area("Details (size, color, material, anything useful)", value=p.get("details", ""))
+        language = st.selectbox("Caption language", LANGS, index=pick(LANGS, p.get("language"), "English"))
+        if st.button("Next: Caption"):
+            if not name.strip():
+                st.warning("Add a product name first.")
+            else:
+                S.p = dict(name=name.strip(), category=category, platform=platform, price=price,
+                           currency=currency, details=details, language=language, sale=sale,
+                           photo=photo.getvalue() if photo else p.get("photo"),
+                           tone=p.get("tone", "Cozy"))
+                S.options = None
+                go(2)
+                st.rerun()
 
-    col3, col4 = st.columns(2)
-    price = col3.text_input("Price")
-    currency = col4.selectbox("Currency", ["PKR", "SAR", "AED", "USD", "GBP", "EUR"])
+    st.markdown('<p class="section-label">Need inspiration?</p>', unsafe_allow_html=True)
+    for col, key in zip(st.columns(3), EXAMPLES):
+        col.button(key, key=f"ex_{key}", on_click=use_example, args=(key,))
 
-    details = st.text_area("Details (size, color, material, anything useful)")
-    language = st.selectbox("Caption language", ["English", "Urdu", "Arabic", "Spanish", "French", "Hindi"])
+# ---------- Step 2: Caption ----------
+elif S.step == 2:
+    with st.container(border=True):
+        st.markdown(f'<p class="form-title">{h.escape(p["name"])}</p>', unsafe_allow_html=True)
+        st.caption(f'{p["category"]}, for {p["platform"]}, in {p["language"]}')
+        tone = st.pills("Tone", TONES, default=p.get("tone", "Cozy")) or "Cozy"
+        if st.button("Regenerate" if S.options else "Write my captions"):
+            try:
+                with st.spinner("Writing your captions..."):
+                    small = designer.shrink(p["photo"]) if p.get("photo") else None
+                    S.options = ai.make_captions(p, tone, small)
+                    p["tone"] = tone
+            except Exception as e:
+                st.error(f"Something went wrong: {e}")
 
-    make = st.button("Make my post")
+    for i, o in enumerate(S.options or []):
+        badge = '<span class="badge">Best Match</span>' if i == 0 else ""
+        st.markdown(
+            f'<div class="opt"><p class="opt-title">{h.escape(o["title"])}{badge}</p>'
+            f'<p class="opt-text">{h.escape(o["caption"])}</p>'
+            f'<p class="opt-tags">{h.escape(" ".join(o["hashtags"]))}</p></div>',
+            unsafe_allow_html=True)
+        if st.button("Use this caption", key=f"use_{i}"):
+            S.chosen, S.posts = o, None
+            go(3)
+            st.rerun()
+    st.button("Back", key="back2", on_click=go, args=(1,))
 
-if make:
-    if not name.strip():
-        st.warning("Add a product name first.")
-    else:
-        raw = photo.getvalue() if photo else None
-        try:
-            with st.spinner("Writing your post..."):
-                small = designer.shrink(raw) if raw else None
-                caption, hashtags = ai.make_caption(
-                    name, category, price, currency, details,
-                    language, platform, small, "image/jpeg")
-                post = designer.make_post(name, f"{price} {currency}".strip() if price else "", raw)
-        except Exception as e:
-            st.error(f"Something went wrong: {e}")
-        else:
-            st.markdown('<p class="result-title">Your post is ready</p>', unsafe_allow_html=True)
-            st.image(post, use_container_width=True)
-            st.download_button("Download design", post, file_name="shelfie-post.png", mime="image/png")
-            st.markdown('<p class="section-label">Caption</p>', unsafe_allow_html=True)
-            st.code(caption, language=None)
-            st.markdown('<p class="section-label">Hashtags</p>', unsafe_allow_html=True)
-            st.code(" ".join(hashtags), language=None)
+# ---------- Step 3: Sell ----------
+else:
+    o = S.chosen
+    if S.posts is None:
+        price_text = f"{p['price']} {p['currency']}".strip() if p.get("price") else ""
+        S.posts = designer.make_all(p["name"], price_text, p.get("photo"),
+                                    p.get("details", ""), p["category"], p.get("sale", ""))
+    st.markdown('<div class="ready"><span>&#10003;</span>Your designs are ready!</div>', unsafe_allow_html=True)
+    for tab, (label, file_name, data) in zip(st.tabs([x[0] for x in S.posts]), S.posts):
+        with tab:
+            st.image(data, width="stretch")
+            st.download_button(f"Download {label}", data, file_name=file_name, mime="image/png", key=f"dl_{label}")
+    st.markdown('<p class="section-label">Caption</p>', unsafe_allow_html=True)
+    st.code(o["caption"], language=None)
+    st.markdown('<p class="section-label">Hashtags</p>', unsafe_allow_html=True)
+    st.code(" ".join(o["hashtags"]), language=None)
+    st.link_button("Share on WhatsApp", "https://wa.me/?text=" + quote(o["caption"] + "\n\n" + " ".join(o["hashtags"])))
+    c1, c2 = st.columns(2)
+    c1.button("Back", key="back3", on_click=go, args=(2,))
+    c2.button("Make another post", on_click=new_post)
 
 st.markdown('<p class="dots">&#9679; &#9679; &#9679;</p>', unsafe_allow_html=True)
